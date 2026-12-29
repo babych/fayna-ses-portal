@@ -20,6 +20,9 @@ interface Env {
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
   ADMIN_API_KEY?: string;
+  AI_API_KEY?: string;
+  AI_BASE_URL?: string;
+  AI_MODEL?: string;
 }
 
 const UPSTREAM_BASE = 'https://data-ses.funs.net.ua/s';
@@ -454,6 +457,127 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+  }
+
+  // -------------------------------------------------------------
+  // 7. Edge AI Ops Assistant Endpoints:
+  //    GET  /api/ops/health
+  //    GET  /api/ops/tasks
+  //    POST /api/ops/chat
+  // -------------------------------------------------------------
+  if (path === 'ops/health' && request.method === 'GET') {
+    return new Response(
+      JSON.stringify({
+        status: 'ok',
+        service: 'fayna-ses-edge-ops',
+        aiConfigured: Boolean(env.AI_API_KEY),
+        timestamp: new Date().toISOString(),
+      }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      }
+    );
+  }
+
+  if (path === 'ops/tasks' && request.method === 'GET') {
+    return new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  if (path === 'ops/chat' && request.method === 'POST') {
+    let body: { message?: string; history?: Array<{ role: string; content: string }> };
+    try {
+      body = (await request.json()) as { message?: string; history?: Array<{ role: string; content: string }> };
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const prompt = (body?.message || '').trim();
+    if (!prompt) {
+      return new Response(JSON.stringify({ error: 'Message is required.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const apiKey = env.AI_API_KEY;
+    if (!apiKey) {
+      return new Response(
+        JSON.stringify({
+          reply: 'AI_API_KEY is not configured in Cloudflare Pages environment variables yet. Add AI_API_KEY in Cloudflare dashboard to enable LLM chat.',
+        }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const baseUrl = (env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
+    const model = env.AI_MODEL || 'gemini-2.5-flash';
+
+    const messages: Array<{ role: string; content: string }> = [
+      {
+        role: 'system',
+        content: 'You are the Fayna SES Ops Assistant embedded in the portal. Keep answers concise, actionable, and technical.',
+      },
+    ];
+
+    if (Array.isArray(body.history)) {
+      for (const msg of body.history.slice(-10)) {
+        if (msg?.role && typeof msg.content === 'string') {
+          messages.push({ role: msg.role, content: msg.content });
+        }
+      }
+    }
+
+    messages.push({ role: 'user', content: prompt });
+
+    try {
+      const aiRes = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.2 }),
+      });
+
+      if (!aiRes.ok) {
+        const errText = await aiRes.text().catch(() => '');
+        return new Response(
+          JSON.stringify({
+            error: `AI provider returned ${aiRes.status}`,
+            details: errText.slice(0, 300),
+          }),
+          {
+            status: 502,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          }
+        );
+      }
+
+      const data = (await aiRes.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const reply = data?.choices?.[0]?.message?.content || 'No response from AI provider.';
+      return new Response(JSON.stringify({ reply }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    } catch (err: any) {
+      return new Response(
+        JSON.stringify({ error: 'Failed to reach AI provider', details: err?.message || 'Unknown error' }),
+        {
+          status: 502,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
     }
   }
 

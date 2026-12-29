@@ -12,7 +12,8 @@ import {
   ExternalLink, 
   ChevronDown, 
   Globe,
-  Bell
+  Bell,
+  Bot
 } from 'lucide-vue-next';
 
 import type { StationMetadata, StationTelemetry, ComplexAggregate } from '@/types/models';
@@ -32,6 +33,8 @@ import { useStationI18n } from '@/composables/useStationI18n';
 
 import HeroOverview from '@/components/HeroOverview.vue';
 import StationCard from '@/components/StationCard.vue';
+const OpsChatDrawer = defineAsyncComponent(() => import('@/components/OpsChatDrawer.vue'));
+const isOpsChatOpen = ref(false);
 
 // Lazy load all modals so their markup, validation and icons don't block initial page render
 const loadAddStationModal = () => import('@/components/AddStationModal.vue');
@@ -1298,6 +1301,20 @@ const handleModalDirectInstall = async () => {
       @close="closeComplexOutages"
       @update:date="onComplexOutagesDateChange"
       @select-station="openHistoryFromOutages"
+    />
+
+    <button
+      type="button"
+      class="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-700"
+      @click="isOpsChatOpen = true"
+    >
+      <Bot class="h-4 w-4" />
+      <span>AI Ops</span>
+    </button>
+
+    <OpsChatDrawer
+      :is-open="isOpsChatOpen"
+      @close="isOpsChatOpen = false"
     />
   </div>
 </template>
