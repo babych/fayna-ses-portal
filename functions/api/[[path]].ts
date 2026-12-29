@@ -523,10 +523,82 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     const baseUrl = (env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
     const model = env.AI_MODEL || 'gemini-3.5-flash-lite';
 
+    const TELEMETRY_STATIONS = [
+      { id: 'cc5a340c80f5ce04158291f4aac365a6', name: 'ОСББ №2, Буд. 1, Під. 5' },
+      { id: '366ae83e5947dbd6b6d30372f916a71f', name: 'ОСББ №4, Буд. 9, Під. 8' },
+      { id: '91d435460f4c38741aa0ee07808a5960', name: 'ОСББ №6, Буд. 18, Під. 7' },
+      { id: 'e64791f0a8f89a5400db11c0f8c82c57', name: 'ОСББ №6, Буд. 18, Під. 8 (Ліфт)' },
+      { id: 'ac15fb3d463174465df3bedcb30be9cc', name: 'ОСББ №7, Буд. 24, Під. 2' },
+      { id: 'dee052e69e8fa101de2f002f53a964e2', name: 'ОСББ №6, Буд. 19, Під. 1' },
+      { id: '8fd92183d607f5990c7e1dac509ec68a', name: 'ОСББ №3, Буд. 8, Під. 5' },
+      { id: '4f655c36051a572e646a09bd6dc67d66', name: 'ОСББ №3, Буд. 7, Під. 8' },
+      { id: '7cfb64881a9fa84997bf7e1bdb8e5071', name: 'ОСББ №7, Буд. 24, Під. 5' },
+    ];
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const kyivNow = new Intl.DateTimeFormat('uk-UA', {
+      timeZone: 'Europe/Kyiv',
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date());
+
+    const liveSummaries = await Promise.allSettled(
+      TELEMETRY_STATIONS.map(async (st) => {
+        const res = await fetch(`${UPSTREAM_BASE}/${st.id}/today.json`, {
+          headers: { 'User-Agent': 'FaynaSESPortal-OpsAI/1.0', Accept: 'application/json' },
+        });
+        if (!res.ok) return `${st.name}: немає даних (HTTP ${res.status})`;
+        const d = (await res.json()) as any;
+        const len = d.t?.length || 0;
+        if (len === 0) return `${st.name}: порожні дані`;
+        const idx = len - 1;
+        const ts = Number(d.updated || d.t[idx] || nowSec);
+        const ageMin = Math.max(0, Math.round((nowSec - ts) / 60));
+        const soc = d.soc?.[idx] ?? '—';
+        const grid = Number(d.grid?.[idx] ?? 0);
+        const batt = Number(d.batt?.[idx] ?? 0);
+        const load = Number(d.load?.[idx] ?? 0);
+        const pv = Number(d.pv?.[idx] ?? 0);
+        const isBlackout = Math.abs(grid) <= 20 && (batt > 50 || load > 50);
+
+        let blackoutInfo = '';
+        if (isBlackout) {
+          let startIdx = idx;
+          while (startIdx > 0) {
+            const gPrev = Number(d.grid?.[startIdx - 1] ?? 0);
+            const bPrev = Number(d.batt?.[startIdx - 1] ?? 0);
+            const lPrev = Number(d.load?.[startIdx - 1] ?? 0);
+            if (Math.abs(gPrev) <= 20 && (bPrev > 50 || lPrev > 50)) {
+              startIdx--;
+            } else {
+              break;
+            }
+          }
+          const startTs = Number(d.t[startIdx] || ts);
+          const durMin = Math.max(0, Math.round((nowSec - startTs) / 60));
+          const h = Math.floor(durMin / 60);
+          const m = durMin % 60;
+          blackoutInfo = ` | БЛЕКАУТ ~${h > 0 ? `${h} год ` : ''}${m} хв`;
+        }
+
+        return `${st.name}: ${isBlackout ? 'БЛЕКАУТ' : 'Мережа є'}${blackoutInfo} | SoC ${soc}% | Мережа ${grid} Вт | АКБ ${batt} Вт | Навант. ${load} Вт | СЕС ${pv} Вт (оновлено ${ageMin} хв тому)`;
+      })
+    );
+
+    const telemetryBlock = liveSummaries
+      .map((r, i) => (r.status === 'fulfilled' ? r.value : `${TELEMETRY_STATIONS[i].name}: помилка запиту`))
+      .join('\n');
+
     const messages: Array<{ role: string; content: string }> = [
       {
         role: 'system',
-        content: 'You are the Fayna SES Ops Assistant embedded in the portal. Keep answers concise, actionable, and technical.',
+        content: [
+          'You are the Fayna SES Ops Assistant embedded in the Fayna Town (Київ, ЖК Файна Таун) energy monitoring portal.',
+          'Answer concisely and clearly in the user language (Ukrainian by default). Always use the live telemetry below when answering about blackout status, duration, battery SoC, solar generation, or load. Never ask the user which city or substation — the complex is Fayna Town, Kyiv.',
+          `Поточний час (Київ): ${kyivNow}`,
+          'Актуальна телеметрія станцій ЖК Файна Таун:',
+          telemetryBlock,
+        ].join('\n'),
       },
     ];
 

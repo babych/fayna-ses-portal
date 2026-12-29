@@ -103,22 +103,23 @@ const estimatedEndTimeDisplay = computed(() => {
 </script>
 
 <template>
-  <div class="relative w-full rounded-xl bg-white border border-slate-200/90 p-4 sm:p-6 md:p-8 shadow-sm">
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+  <div class="relative w-full rounded-xl bg-light-surface-container-lowest border border-light-outline-variant p-4 sm:p-6 md:p-7 shadow-sm">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-light-surface-container">
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-nordic-green-50 text-nordic-green-700 border border-nordic-green-200 shrink-0">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-light-secondary-container text-light-on-secondary-container shrink-0">
             <Sparkles class="w-3.5 h-3.5" />
             {{ t('heroBadge') }}
           </span>
           <span 
-            class="text-xs text-slate-500 font-medium whitespace-normal sm:whitespace-nowrap transition-opacity duration-300"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container text-xs text-light-on-surface-variant font-medium whitespace-normal sm:whitespace-nowrap transition-opacity duration-300 tabular-nums"
             :class="loading && stats.onlineStations === 0 ? 'opacity-0' : 'opacity-100'"
           >
+            <span class="w-2 h-2 rounded-full bg-light-secondary"></span>
             {{ t('activeStations', { online: stats.onlineStations, total: stats.totalStations }) }}
           </span>
         </div>
-        <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5 leading-tight min-h-[36px] flex items-center">
+        <h1 class="font-headline text-2xl md:text-3xl font-bold text-light-on-surface tracking-tight mt-2.5 leading-tight min-h-[36px] flex items-center">
           {{ t('heroTitle') }}
         </h1>
       </div>
@@ -130,24 +131,24 @@ const estimatedEndTimeDisplay = computed(() => {
         @pointerenter="import('@/components/ComplexOutagesModal.vue').catch(() => {})"
         @focus="import('@/components/ComplexOutagesModal.vue').catch(() => {})"
         :title="t('complexOutages.buttonTooltip')"
-        class="flex items-center gap-3 px-4 py-2.5 rounded-lg border transition-colors duration-200 shrink-0 w-full md:w-[290px] h-[60px] text-left cursor-pointer group focus:outline-none focus:ring-2 focus:ring-nordic-terracotta-500/20"
+        class="flex items-center gap-3 px-4 py-2.5 rounded-lg border border-transparent transition-opacity duration-200 shrink-0 w-full md:w-[300px] h-[64px] text-left cursor-pointer group hover:opacity-95 focus:outline-none focus:ring-2 focus:ring-light-primary/20"
         :class="loading && stats.totalBuildingPowerW === 0
-          ? 'bg-white border-slate-200 text-slate-400'
+          ? 'bg-light-surface-container text-light-on-surface-variant'
           : stats.blackoutStatus === 'full'
-            ? 'bg-nordic-terracotta-50 border-nordic-terracotta-200 text-nordic-terracotta-800 hover:border-nordic-terracotta-300 hover:bg-nordic-terracotta-100/60' 
+            ? 'bg-light-error-container text-light-on-error-container' 
             : stats.blackoutStatus === 'partial'
-              ? 'bg-nordic-ochre-50 border-nordic-ochre-200 text-nordic-ochre-700 hover:border-nordic-ochre-300 hover:bg-nordic-ochre-100/60'
-              : 'bg-nordic-green-50 border-nordic-green-200 text-nordic-green-800 hover:border-nordic-green-300 hover:bg-nordic-green-100/60'"
+              ? 'bg-warning-container text-on-warning-container'
+              : 'bg-light-secondary-container text-light-on-secondary-container'"
       >
         <div 
-          class="p-2 rounded-lg shrink-0 transition-colors duration-200"
+          class="p-2 rounded-md shrink-0 transition-colors duration-200"
           :class="loading && stats.totalBuildingPowerW === 0
-            ? 'bg-slate-100 text-slate-400'
+            ? 'bg-light-surface-container-high text-light-on-surface-variant'
             : stats.blackoutStatus === 'full'
-              ? 'bg-nordic-terracotta-100 text-nordic-terracotta-600' 
+              ? 'bg-light-error text-light-on-error' 
               : stats.blackoutStatus === 'partial'
-                ? 'bg-nordic-ochre-100 text-nordic-ochre-600'
-                : 'bg-nordic-green-100 text-nordic-green-600'"
+                ? 'bg-warning text-on-warning'
+                : 'bg-light-secondary text-light-on-secondary'"
         >
           <ShieldAlert v-if="!loading && stats.isBlackout" class="w-5 h-5" />
           <CheckCircle v-else class="w-5 h-5" />
@@ -157,7 +158,7 @@ const estimatedEndTimeDisplay = computed(() => {
           :class="loading && stats.totalBuildingPowerW === 0 ? 'opacity-0' : 'opacity-100'"
         >
           <div class="flex items-center justify-between gap-1">
-            <span class="block text-xs font-semibold text-slate-500">{{ t('gridStatus') }}</span>
+            <span class="block text-xs font-medium opacity-80">{{ t('gridStatus') }}</span>
             <span class="text-[10px] font-bold text-slate-400 group-hover:text-slate-600 opacity-80 group-hover:opacity-100 transition-opacity">
               {{ t('complexOutages.chartPill') }} ↗
             </span>
