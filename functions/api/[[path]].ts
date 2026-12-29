@@ -521,7 +521,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
 
     const baseUrl = (env.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
-    const model = env.AI_MODEL || 'gemini-2.5-flash';
+    const model = env.AI_MODEL || 'gemini-3.5-flash-lite';
 
     const messages: Array<{ role: string; content: string }> = [
       {
